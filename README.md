@@ -1,23 +1,46 @@
-# Cosmo Bazaar (лабы №7, 8, 9)
-## Запуск
-1. Установи Node.js 20+ и Docker Desktop
-2. `docker compose up -d --wait`
-3. `npm install`
-4. `npm run dev`, открой http://localhost:3000
-5. Во втором терминале: `npm test`
-Админ: зарегистрируйся, затем `npm run admin -- твой@email`, войди заново.
+# Cosmo Bazaar
 
-## Postman (Authorization → Bearer Token)
-POST /api/register {"name","email","password"}
-POST /api/login {"email","password"}
-GET /api/profile, GET /api/artifacts, GET /api/stats (admin)
-POST /api/artifacts (admin) {"name","price","stock","rarity","category","tags":[]}
-PUT, DELETE /api/artifacts/:id (admin)
-POST /api/artifacts/:id/buy
+Ғарыштық артефактілер нарығы. №7, №8 және №9 зертханалық жұмыстар бір жобаға біріктірілген.
 
-## Где что
-Лаба 7: src/db.js (MongoDB, Mongoose, mysql2, Sequelize, связи 1:1, 1:N, N:M)
-Лаба 8: валидация в src/db.js, ошибки в src/errors.js
-Лаба 9: src/auth.js, src/server.js, test.js
+**Технологиялар:** Node.js, Express, MongoDB, Mongoose, MySQL, Sequelize, mysql2, bcrypt, JWT, Docker.
 
-Перед запуском: cp .env.example .env
+## №7. Дерекқормен байланыстыру
+- MongoDB: пайдаланушылар және әрекеттер журналы
+- MySQL: тауарлар, әмиян, тапсырыстар
+- Байланыстар: 1:1, 1:N, N:M
+- Сатып алу транзакция арқылы орындалады
+
+## №8. Валидация және қателерді өңдеу
+- Модельдер деңгейінде валидация
+- Қателерді бір орталық middleware өңдейді
+- Кодтар: 400, 401, 403, 404, 409, 422, 429, 500, 503
+
+## №9. Аутентификация және авторизация
+- Парольдер bcrypt арқылы хэштеледі
+- Кіру кезінде JWT токені беріледі (1 сағат)
+- Рөлдер: customer (әдепкі) және admin
+
+## API
+| Әдіс | Маршрут | Қолжетімділік |
+|---|---|---|
+| POST | /api/register, /api/login | Барлығы |
+| GET | /api/artifacts | Барлығы |
+| GET | /api/profile | Авторизацияланған |
+| POST | /api/artifacts/:id/buy | Авторизацияланған |
+| POST | /api/artifacts | Admin |
+| PUT, DELETE | /api/artifacts/:id | Admin |
+| GET | /api/stats | Admin |
+
+## Іске қосу
+Node.js 20+ және Docker Desktop қажет.
+
+    cp .env.example .env
+    docker compose up -d --wait
+    npm install
+    npm run dev
+
+Мекенжай: http://localhost:3000
+
+Тест (екінші терминалда): `npm test`
+
+Admin тағайындау: `npm run admin -- email@example.com`
