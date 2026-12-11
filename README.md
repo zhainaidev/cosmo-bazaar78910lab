@@ -30,6 +30,7 @@
 | POST | /api/artifacts | Admin |
 | PUT, DELETE | /api/artifacts/:id | Admin |
 | GET | /api/stats | Admin |
+| POST | /api/container | Авторизацияланған |
 
 ## Іске қосу
 Node.js 20+ және Docker Desktop қажет.
