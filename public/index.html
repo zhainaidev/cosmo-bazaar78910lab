@@ -1,0 +1,32 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cosmo Bazaar</title>
+<style>
+:root{color-scheme:dark}body{background:#171433;color:#f1efff;font:16px/1.5 Verdana,sans-serif;max-width:640px;margin:auto;padding:20px}
+h1{font:48px/1 Georgia,serif;color:#ffd166}input,button{font:inherit;padding:10px;margin:4px 0;border-radius:6px;border:1px solid #7b72c9}
+button{background:#ffd166;color:#171433;cursor:pointer}li{margin:8px 0}pre{white-space:pre-wrap;background:#0d0b22;padding:12px}
+</style>
+<h1>Cosmo Bazaar</h1><p>Рынок космических артефактов. Новичкам выдаём 1000 кредитов.</p>
+<input id="name" placeholder="Имя"> <input id="email" placeholder="Email"> <input id="password" type="password" placeholder="Пароль (8+)">
+<p><button id="reg">Зарегистрироваться</button> <button id="log">Войти</button> <button id="me">Профиль</button></p>
+<ul id="list"></ul><pre id="out"></pre>
+<script>
+let token='';
+const $=id=>document.getElementById(id);
+async function api(path,method='GET',body){
+  const r=await fetch('/api'+path,{method,body:body&&JSON.stringify(body),
+    headers:{'Content-Type':'application/json',...(token&&{Authorization:'Bearer '+token})}});
+  const d=await r.json();$('out').textContent=r.status+'\n'+JSON.stringify(d,null,2);return d;
+}
+const form=()=>({name:$('name').value,email:$('email').value,password:$('password').value});
+async function load(){
+  const r=await fetch('/api/artifacts');if(!r.ok)return;
+  $('list').replaceChildren(...(await r.json()).map(a=>{
+    const li=document.createElement('li'),b=document.createElement('button');
+    li.textContent=`${a.name}: ${a.price} кр., осталось ${a.stock} `;b.textContent='Купить';
+    b.onclick=async()=>{await api(`/artifacts/${a.id}/buy`,'POST');load()};li.append(b);return li;}));
+}
+$('reg').onclick=()=>api('/register','POST',form());
+$('log').onclick=async()=>{const d=await api('/login','POST',form());token=d.token||''};
+$('me').onclick=()=>api('/profile');
+load();
+</script></html>
