@@ -1,32 +1,68 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cosmo Bazaar</title>
 <style>
-:root{color-scheme:dark}body{background:#171433;color:#f1efff;font:16px/1.5 Verdana,sans-serif;max-width:640px;margin:auto;padding:20px}
-h1{font:48px/1 Georgia,serif;color:#ffd166}input,button{font:inherit;padding:10px;margin:4px 0;border-radius:6px;border:1px solid #7b72c9}
-button{background:#ffd166;color:#171433;cursor:pointer}li{margin:8px 0}pre{white-space:pre-wrap;background:#0d0b22;padding:12px}
+:root{color-scheme:dark}body{background:radial-gradient(circle at 80% 0,#43307a,#12102b 55%) fixed;color:#f1efff;font:16px/1.5 Verdana,sans-serif;max-width:820px;margin:auto;padding:24px}
+h1{font:clamp(38px,9vw,64px)/1 Georgia,serif;color:#ffd166;margin:12px 0}
+input,button{font:inherit;padding:11px 14px;border-radius:8px;border:1px solid #7b72c9;background:#1d1942;color:inherit}
+button{background:#ffd166;color:#171433;border:0;cursor:pointer}button:disabled{opacity:.4}
+#auth input{display:block;width:100%;max-width:340px;box-sizing:border-box;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.card{background:#1d1942;border:2px solid #7b72c9;border-radius:14px;padding:14px}.rare{border-color:#4fd1ff}.legendary{border-color:#ffd166;box-shadow:0 0 18px #ffd16666}
+#msg{position:sticky;top:8px;background:#fff;color:#171433;border-radius:8px;padding:10px}#msg:empty{display:none}[hidden]{display:none!important}
 </style>
-<h1>Cosmo Bazaar</h1><p>Рынок космических артефактов. Новичкам выдаём 1000 кредитов.</p>
-<input id="name" placeholder="Имя"> <input id="email" placeholder="Email"> <input id="password" type="password" placeholder="Пароль (8+)">
-<p><button id="reg">Зарегистрироваться</button> <button id="log">Войти</button> <button id="me">Профиль</button></p>
-<ul id="list"></ul><pre id="out"></pre>
+<h1>Cosmo Bazaar</h1><p id="msg" role="status"></p>
+<form id="auth">
+  <p>Рынок космических артефактов. Новому пилоту дают 1000 кредитов.</p>
+  <input id="name" placeholder="Имя (для регистрации)"><input id="email" type="email" placeholder="Email" required>
+  <input id="password" type="password" placeholder="Пароль, от 8 символов" required>
+  <button value="login">Войти</button> <button value="register">Зарегистрироваться</button>
+</form>
+<main id="app" hidden>
+  <h2 id="hello"></h2><p id="balance"></p>
+  <button id="box">Открыть контейнер-сюрприз за 150 кр.</button> <button id="exit">Выйти</button>
+  <h2>Мой трюм</h2><div id="hold" class="grid"></div>
+  <h2>Витрина</h2><div id="shop" class="grid"></div>
+</main>
 <script>
-let token='';
 const $=id=>document.getElementById(id);
+const names={common:'обычный',rare:'редкий',legendary:'легендарный'};
+let token=sessionStorage.getItem('token');
+const say=t=>$('msg').textContent=t;
 async function api(path,method='GET',body){
   const r=await fetch('/api'+path,{method,body:body&&JSON.stringify(body),
     headers:{'Content-Type':'application/json',...(token&&{Authorization:'Bearer '+token})}});
-  const d=await r.json();$('out').textContent=r.status+'\n'+JSON.stringify(d,null,2);return d;
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){
+    if(r.status===401&&token)logout();
+    throw new Error([d.error?.message,...(d.error?.details||[])].join('. '));
+  }
+  return d;
 }
-const form=()=>({name:$('name').value,email:$('email').value,password:$('password').value});
+const run=fn=>async e=>{e?.preventDefault();say('');try{await fn(e)}catch(err){say(err.message)}};
+function card(item,line,onBuy){
+  const d=document.createElement('div'),t=document.createElement('h3'),p=document.createElement('p');
+  d.className='card '+item.rarity;t.textContent=item.name;p.textContent=names[item.rarity]+', '+line;d.append(t,p);
+  if(onBuy){const b=document.createElement('button');b.textContent='Купить';b.disabled=item.stock<1;b.onclick=run(onBuy);d.append(b)}
+  return d;
+}
 async function load(){
-  const r=await fetch('/api/artifacts');if(!r.ok)return;
-  $('list').replaceChildren(...(await r.json()).map(a=>{
-    const li=document.createElement('li'),b=document.createElement('button');
-    li.textContent=`${a.name}: ${a.price} кр., осталось ${a.stock} `;b.textContent='Купить';
-    b.onclick=async()=>{await api(`/artifacts/${a.id}/buy`,'POST');load()};li.append(b);return li;}));
+  const [me,items]=await Promise.all([api('/profile'),api('/artifacts')]);
+  $('auth').hidden=true;$('app').hidden=false;
+  $('hello').textContent='Пилот '+me.name;
+  $('balance').textContent=`Кредиты: ${me.credits}. Артефактов в трюме: ${me.orders.length}`;
+  $('hold').replaceChildren(...me.orders.map(o=>card(o.artifact||{name:'Списанный артефакт',rarity:'common'},`куплен за ${o.total} кр.`)));
+  if(!me.orders.length)$('hold').textContent='Трюм пуст. Купи артефакт или открой контейнер.';
+  $('shop').replaceChildren(...items.map(a=>card(a,`${a.price} кр., осталось ${a.stock}`,async()=>{
+    await api(`/artifacts/${a.id}/buy`,'POST');await load();say('Куплено: '+a.name)})));
 }
-$('reg').onclick=()=>api('/register','POST',form());
-$('log').onclick=async()=>{const d=await api('/login','POST',form());token=d.token||''};
-$('me').onclick=()=>api('/profile');
-load();
+function logout(){token=null;sessionStorage.removeItem('token');$('app').hidden=true;$('auth').hidden=false}
+$('auth').onsubmit=run(async e=>{
+  const body={name:$('name').value,email:$('email').value,password:$('password').value};
+  if(e.submitter?.value==='register')await api('/register','POST',body);
+  token=(await api('/login','POST',body)).token;sessionStorage.setItem('token',token);
+  await load();
+});
+$('box').onclick=run(async()=>{const r=await api('/container','POST');await load();say(`В контейнере: ${r.bought} (${names[r.rarity]})`)});
+$('exit').onclick=()=>{logout();say('')};
+if(token)run(load)();
 </script></html>

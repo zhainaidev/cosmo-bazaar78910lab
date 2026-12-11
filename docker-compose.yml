@@ -1,12 +1,17 @@
 services:
   mongo:
     image: mongo:7
+    volumes: ["mongo_data:/data/db"]
     ports: ["27018:27017"]
   mysql:
     image: mysql:8.4
+    volumes: ["mysql_data:/var/lib/mysql"]
     environment: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: cosmo }
     ports: ["3307:3306"]
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]
       interval: 5s
       retries: 20
+volumes:
+  mongo_data:
+  mysql_data:

@@ -105,6 +105,27 @@ app.post('/api/artifacts/:id/buy', authenticate, async (req, res) => {
   res.status(201).json(result);
 });
 
+// Контейнер-сюрприз: случайный артефакт за 150 кредитов
+app.post('/api/container', authenticate, async (req, res) => {
+  await Wallet.findOrCreate({ where: { userId: req.user.id } });
+  const result = await sql.transaction(async transaction => {
+    const opts = { transaction, lock: transaction.LOCK.UPDATE };
+    const wallet = await Wallet.findByPk(req.user.id, opts);
+    if (wallet.credits < 150) throw new AppError(422, 'Недостаточно кредитов');
+    const items = (await Artifact.findAll(opts)).filter(a => a.stock > 0);
+    if (!items.length) throw new AppError(409, 'Склад пуст');
+    const weight = { common: 70, rare: 25, legendary: 5 };
+    let roll = Math.random() * items.reduce((sum, a) => sum + weight[a.rarity], 0);
+    const item = items.find(a => (roll -= weight[a.rarity]) < 0) ?? items[0];
+    await item.decrement('stock', { transaction });
+    await wallet.decrement('credits', { by: 150, transaction });
+    await Order.create({ userId: req.user.id, artifactId: item.id, total: 150 }, { transaction });
+    return { bought: item.name, rarity: item.rarity };
+  });
+  await log('container', req.user.id);
+  res.status(201).json(result);
+});
+
 // Аналитика на чистом SQL (mysql2)
 app.get('/api/stats', admin, async (req, res) => {
   const [rows] = await pool.query(`
@@ -118,4 +139,13 @@ app.use((req, res, next) => next(new AppError(404, 'Маршрут не найд
 app.use(errorHandler);
 
 await connect();
+
+// Стартовая витрина: создаётся один раз
+const [shop, fresh] = await Category.findOrCreate({ where: { name: 'Витрина' } });
+if (fresh) for (const [name, price, rarity] of [
+  ['Пыль кометы', 80, 'common'], ['Марсианский камень', 120, 'common'], ['Обломок спутника', 160, 'common'],
+  ['Лунный фонарь', 300, 'rare'], ['Компас Сатурна', 420, 'rare'], ['Осколок сверхновой', 900, 'legendary']]) {
+  const item = await Artifact.create({ name, price, rarity, stock: 50, categoryId: shop.id });
+  await item.createPassport();
+}
 app.listen(process.env.PORT, () => console.log(`http://localhost:${process.env.PORT}`));
